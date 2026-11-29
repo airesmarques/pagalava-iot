@@ -144,17 +144,10 @@ def _unit_field(field):
 
 
 def _install_mode():
-    """
-    How this device was installed: root, user, or image.
-
-    A device set up with `sudo` runs as root out of /root — functional, but not
-    the intended configuration, and we want to count how many exist before
-    tidying them up. An image-installed device has .env as a symlink to
-    .env.<environment>, which only first-boot provisioning creates.
-    """
+    """Identify the installation using the service user and the image marker."""
     if os.geteuid() == 0:
         return "root"
-    return "image" if os.path.islink(os.path.join(_repo_dir(), ".env")) else "user"
+    return "image" if os.path.isfile(os.path.join(_repo_dir(), ".image-install")) else "user"
 
 
 def _config_path():

@@ -32,8 +32,10 @@ cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
 # Takes optional version arguments so CI can run one OS per job, which makes a
 # failure name the OS instead of making someone read a combined log:
 #   ./test_os_matrix.sh          -> all supported versions
+#   ./test_os_matrix.sh 10       -> legacy Buster startup and import checks
 #   ./test_os_matrix.sh 11       -> just Debian 11
 ALL_MATRIX="
+10:debian:buster-slim
 11:debian:bullseye-slim
 12:debian:bookworm-slim
 13:debian:trixie-slim
@@ -50,7 +52,7 @@ if [ "$#" -gt 0 ]; then
 ${row}"
     done
 else
-    MATRIX="$ALL_MATRIX"
+    MATRIX="$(echo "$ALL_MATRIX" | grep -v "^10:")"
 fi
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -158,13 +160,19 @@ grep -q "Traceback" /tmp/run.log && { echo "TRACEBACK"; grep -A3 Traceback /tmp/
     if echo "$out" | grep -q "IMPORTFAIL"; then
         echo "  FAIL  a module does not import:"
         echo "$out" | grep -A2 IMPORTFAIL | sed 's/^/        /'
-        fail=$((fail+1)); continue
+        imports_ok=no
+    else
+        echo "  ok    every module imports"
+        imports_ok=yes
     fi
-    echo "  ok    every module imports"
     # The startup probe exits at the SDK boundary without network calls.
-    if echo "$out" | grep -q "STARTED"; then
+    if grep -Fxq "STARTED" <<< "$out" && ! grep -q "TRACEBACK" <<< "$out"; then
         echo "  ok    the service starts and reaches the IoT Hub client"
-        pass=$((pass+1))
+        if [ "$imports_ok" = yes ]; then
+            pass=$((pass+1))
+        else
+            fail=$((fail+1))
+        fi
     else
         echo "  FAIL  the service never reached client instantiation"
         echo "$out" | tail -5 | sed 's/^/        /'

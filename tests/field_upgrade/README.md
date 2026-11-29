@@ -9,7 +9,8 @@ installer or the bench Pi baseline. Each row gives the case, commit, reported
 version, install type, Debian versions, expected first hop, reason, and manual
 step. Debian 11 is the actual 1.8 environment. Debian 11 and 12 cover the
 uncertain manual-install OS versions and Debian 13 checks current compatibility.
-The Git-free 1.9 image case runs on its production OS, Debian 12.
+The Git-free 1.9 image case runs on Debian 12, its production OS, and on
+Debian 11 as a synthetic check of the same refusal.
 
 ```sh
 tests/field_upgrade/matrix.sh field-upgrade-logs HEAD

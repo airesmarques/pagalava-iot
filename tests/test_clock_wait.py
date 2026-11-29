@@ -23,8 +23,10 @@ it must not hang, must not raise, and must give up rather than block forever.
 """
 import os
 import sys
+import tempfile
 import types
 import unittest
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -198,6 +200,27 @@ class TheConnectionLogDoesNotLie(unittest.TestCase):
     def test_it_no_longer_claims_a_successful_connection(self):
         source = open(rm.__file__).read()
         self.assertNotIn('logging.info("Connected successfully.', source)
+
+class InstallModeTests(unittest.TestCase):
+    def check_install_mode(self, uid, image_marker, expected):
+        with tempfile.TemporaryDirectory() as checkout:
+            repo = Path(checkout)
+            (repo / ".env").symlink_to(".env.prod")
+            if image_marker:
+                (repo / ".image-install").touch()
+            with patch.object(rm.diagnostics_report, "_repo_dir", return_value=checkout), \
+                    patch.object(os, "geteuid", return_value=uid):
+                self.assertEqual(rm.diagnostics_report.collect()["install_mode"], expected)
+                self.assertEqual(rm._install_mode(), expected)
+
+    def test_root_install(self):
+        self.check_install_mode(0, False, "root")
+
+    def test_manual_user_install_with_env_symlink(self):
+        self.check_install_mode(1000, False, "user")
+
+    def test_image_install(self):
+        self.check_install_mode(1000, True, "image")
 
 
 if __name__ == "__main__":

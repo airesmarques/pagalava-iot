@@ -18,6 +18,11 @@
 
 set -euo pipefail
 
+if [ -n "${LOCAL_REPO:-}" ] && [ "${REPO_REF+x}" = x ]; then
+    echo "Set REPO_REF for a Git clone or LOCAL_REPO for a local seed, but not both." >&2
+    exit 1
+fi
+
 OUTDIR="${1:-$(pwd)/dist}"
 WORKDIR="$(mktemp -d /var/tmp/pagalava-image-XXXXXX)"
 MNT="${WORKDIR}/mnt"
@@ -28,7 +33,7 @@ RPIOS_URL="https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_l
 RPIOS_XZ="$(basename "$RPIOS_URL")"
 RPIOS_IMG="${RPIOS_XZ%.xz}"
 
-REPO_URL="https://github.com/airesmarques/pagalava-iot"
+REPO_URL="${REPO_URL:-https://github.com/airesmarques/pagalava-iot}"
 # Which revision goes into the image. Override to build a release candidate
 # before it is on main.
 REPO_REF="${REPO_REF:-main}"
@@ -192,8 +197,10 @@ if [ -d /tmp/pagalava-src ]; then
     cp -a /tmp/pagalava-src/. ${WORKINGDIR}/
     rm -rf /tmp/pagalava-src
 else
-    git clone --branch ${REPO_REF} --depth 1 ${REPO_URL} ${WORKINGDIR}
+    git clone --branch "$REPO_REF" --single-branch --depth 1 --no-local "$REPO_URL" "$WORKINGDIR"
+    printf '%s\n' "$REPO_REF" > "${WORKINGDIR}/.update-channel"
 fi
+touch "${WORKINGDIR}/.image-install"
 chown -R ${PAGALAVA_USER}:${PAGALAVA_USER} ${WORKINGDIR}
 
 sudo -u ${PAGALAVA_USER} python3 -m venv ${VENVDIR}
@@ -398,6 +405,13 @@ if [ ! -s "${MNT}/etc/fake-hwclock.data" ]; then
 fi
 if [ ! -f "${MNT}/etc/systemd/system/pagalava-firstboot.service" ]; then
     echo "  pagalava-firstboot.service unit file is missing from the image!"; problems=1
+fi
+if [ -z "$LOCAL_REPO" ]; then
+    image_branch=$(chroot "$MNT" sudo -u "$PAGALAVA_USER" git -C "$WORKINGDIR" symbolic-ref --quiet --short HEAD) || image_branch=""
+    saved_channel=$(cat "${MNT}${WORKINGDIR}/.update-channel" 2>/dev/null) || saved_channel=""
+    if [ "$image_branch" != "$REPO_REF" ] || [ "$image_branch" != "$saved_channel" ]; then
+        echo "  image Git branch or update channel does not match $REPO_REF!"; problems=1
+    fi
 fi
 [ "$problems" -eq 0 ] || fail "image failed its own checks; not publishing"
 echo "  clean"

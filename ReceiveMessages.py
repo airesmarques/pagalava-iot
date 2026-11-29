@@ -331,19 +331,9 @@ def message_activate(json_data: dict):
 
 
 def _install_mode():
-    """Describe how this device was installed: 'root', 'user', or 'image'.
-
-    An image-installed device has .env as a symlink to .env.<environment>; a
-    manual install leaves a plain file. Running as root additionally means the
-    service was set up with sudo and lives in /root.
-    """
+    """Use the same installation label as the diagnostics report."""
     try:
-        running_as_root = os.geteuid() == 0
-        env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
-        from_image = os.path.islink(env_path)
-        if running_as_root:
-            return "root"
-        return "image" if from_image else "user"
+        return diagnostics_report._install_mode()
     except OSError:
         return "unknown"
 
