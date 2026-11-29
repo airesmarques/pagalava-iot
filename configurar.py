@@ -41,7 +41,7 @@ import threading
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional, Set, Tuple
 
 logging.basicConfig(
     level=logging.INFO,
@@ -66,7 +66,7 @@ _IGNORED_SUFFIXES = {"bak", "tmp", "sample", "example"}
 # CONNECTION STATUS
 # ============================================================================
 
-def get_service_status() -> tuple[bool, str]:
+def get_service_status() -> Tuple[bool, str]:
     """
     Check if receive_messages.service is running.
     Returns: (is_running: bool, status_text: str)
@@ -112,11 +112,11 @@ class RelayMonitor:
 
     def __init__(self, config_path: Path = CONFIG_JSON):
         self.config_path = config_path
-        self.relay_map: dict[int, str] = {}  # relay_number -> machine_id
-        self.active: set[int] = set()  # relay numbers currently on
-        self.history: list[RelayEvent] = []
+        self.relay_map: Dict[int, str] = {}  # relay_number -> machine_id
+        self.active: Set[int] = set()  # relay numbers currently on
+        self.history: List[RelayEvent] = []
         self._lock = threading.Lock()
-        self._timers: dict[int, threading.Timer] = {}  # relay deactivation timers
+        self._timers: Dict[int, threading.Timer] = {}  # relay deactivation timers
         self._load_config()
 
     def _load_config(self):
@@ -161,12 +161,12 @@ class RelayMonitor:
         """Re-carregar config.json (chamado quando o utilizador pressiona R)."""
         self._load_config()
 
-    def get_active_relays(self) -> set[int]:
+    def get_active_relays(self) -> Set[int]:
         """Devolve conjunto de relés actualmente activos."""
         with self._lock:
             return self.active.copy()
 
-    def get_recent_history(self, n: int = 30) -> list[RelayEvent]:
+    def get_recent_history(self, n: int = 30) -> List[RelayEvent]:
         """Devolve os últimos N eventos de activação."""
         with self._lock:
             return list(reversed(self.history[-n:]))
@@ -353,7 +353,7 @@ def parse_connection_string(conn_str: str) -> dict:
         return None
 
 
-def create_new_environment(conn_str: str) -> tuple[bool, str, str]:
+def create_new_environment(conn_str: str) -> Tuple[bool, str, str]:
     """
     Create a new .env file from a connection string.
     Returns: (success: bool, message: str, env_name: str or None)
