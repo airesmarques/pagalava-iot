@@ -22,7 +22,7 @@ update() {
         channel=${channel:-main}
     fi
     case "$channel" in
-        main|release/*) ;;
+        main|release/*|test/1.10-home-bench) ;;
         *) echo "REFUSING TO UPDATE: invalid channel '$channel'." >&2; exit 6 ;;
     esac
     "$git" check-ref-format "refs/heads/$channel" || {

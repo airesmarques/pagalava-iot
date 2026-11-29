@@ -60,6 +60,9 @@ cleanup() {
 trap cleanup EXIT
 
 [ "$(id -u)" -eq 0 ] || fail "must run as root (needs losetup and mount)"
+if [ "$REPO_REF" = test/1.10-home-bench ] && [ -n "$LOCAL_REPO" ]; then
+    fail "the home bench image must clone its update branch; unset LOCAL_REPO"
+fi
 
 log "checking host tooling"
 for t in wget xz losetup parted resize2fs e2fsck qemu-aarch64-static; do
@@ -192,7 +195,10 @@ if [ -d /tmp/pagalava-src ]; then
     cp -a /tmp/pagalava-src/. ${WORKINGDIR}/
     rm -rf /tmp/pagalava-src
 else
-    git clone --branch ${REPO_REF} --depth 1 ${REPO_URL} ${WORKINGDIR}
+    git clone --branch "$REPO_REF" --depth 1 "$REPO_URL" "$WORKINGDIR"
+    if [ "$REPO_REF" = test/1.10-home-bench ]; then
+        printf '%s\n' "$REPO_REF" > "${WORKINGDIR}/.update-channel"
+    fi
 fi
 chown -R ${PAGALAVA_USER}:${PAGALAVA_USER} ${WORKINGDIR}
 
@@ -398,6 +404,13 @@ if [ ! -s "${MNT}/etc/fake-hwclock.data" ]; then
 fi
 if [ ! -f "${MNT}/etc/systemd/system/pagalava-firstboot.service" ]; then
     echo "  pagalava-firstboot.service unit file is missing from the image!"; problems=1
+fi
+if [ "$REPO_REF" = test/1.10-home-bench ]; then
+    image_branch=$(chroot "$MNT" sudo -u "$PAGALAVA_USER" git -C "$WORKINGDIR" symbolic-ref --quiet --short HEAD) || image_branch=""
+    if [ "$image_branch" != "$REPO_REF" ] ||
+       [ "$(cat "${MNT}${WORKINGDIR}/.update-channel" 2>/dev/null)" != "$REPO_REF" ]; then
+        echo "  the home bench image is missing its Git checkout or update channel!"; problems=1
+    fi
 fi
 [ "$problems" -eq 0 ] || fail "image failed its own checks; not publishing"
 echo "  clean"
